@@ -1,0 +1,34 @@
+# Example configuration for acp-router.
+# Copy to config.toml and pass it with --config, e.g.
+#   acp-router --config config.toml serve
+
+[router]
+# Overrides the maki-peer spool root. By default MAKI_PEER_SPOOL is used, then
+# ~/.maki/peers, then $XDG_STATE_HOME/maki/peers.
+# spool = "/home/lu_zero/.local/state/maki/peers"
+# Overrides the control socket path. Defaults to $XDG_RUNTIME_DIR/acp-router.sock
+# (or next to the spool root when XDG_RUNTIME_DIR is unset).
+# socket = "/run/user/1000/acp-router.sock"
+# How often the hub polls inboxes for observations, in milliseconds.
+poll_ms = 500
+
+# Each harness section names an agent the client face may spawn. Sessions from
+# the ACP agent face (harness "client") are forwarded to the first *enabled*
+# harness, so disable every entry except the one you want as the default.
+# wake = "inject" starts a fresh harness turn for wake-up messages,
+# wake = "defer" queues the note as a session/update until the next turn, and
+# wake = "off" logs the note without disturbing the harness.
+
+[harness.opencode]
+command = "opencode"
+args = ["acp"]
+# Optional peer id prefix for sessions owned by this harness (default "acp-").
+# prefix = "acp-"
+wake = "inject"
+enabled = true
+
+[harness.maki]
+command = "maki"
+args = ["acp"]
+wake = "defer"
+enabled = true

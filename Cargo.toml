@@ -1,0 +1,30 @@
+[package]
+name = "acp-router"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "Bidirectional ACP hub with a maki-peer compatible spool"
+
+[dependencies]
+agent-client-protocol-schema = { version = "1", features = ["unstable_protocol_v2", "unstable_mcp_over_acp"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "sync", "time", "net", "fs", "signal"] }
+futures = "0.3"
+tokio-util = { version = "0.7", features = ["rt"] }
+tracing = "0.1"
+thiserror = "2"
+sha2 = "0.10"
+
+[[bin]]
+name = "fake-acp-agent"
+path = "tests/support/fake_acp_agent.rs"
+test = false
+
+[dev-dependencies]
+tempfile = "3"
+test-case = "3"
+
+[profile.dev.package."*"]
+debug = false
