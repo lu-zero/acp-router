@@ -21,7 +21,13 @@ const NAME: &str = "acp-router";
 const VERSION: &str = "0.1.0";
 const SUPPORTED: [u16; 2] = [1, 2];
 const SESSION_UPDATE: &str = "session/update";
-const STOP_REASONS: [&str; 5] = ["end_turn", "max_tokens", "max_turn_requests", "refusal", "cancelled"];
+const STOP_REASONS: [&str; 5] = [
+    "end_turn",
+    "max_tokens",
+    "max_turn_requests",
+    "refusal",
+    "cancelled",
+];
 
 fn is_stop_reason(text: &str) -> bool {
     STOP_REASONS.contains(&text)
@@ -54,7 +60,11 @@ struct State {
 }
 
 impl State {
-    fn new(router: Arc<dyn Router>, cwd: Option<PathBuf>, out_tx: mpsc::UnboundedSender<Value>) -> Self {
+    fn new(
+        router: Arc<dyn Router>,
+        cwd: Option<PathBuf>,
+        out_tx: mpsc::UnboundedSender<Value>,
+    ) -> Self {
         Self {
             router,
             cwd,
@@ -71,7 +81,11 @@ impl State {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |duration| duration.as_nanos());
-        format!("{prefix}-{}-{nanos:x}-{:x}", std::process::id(), self.next_id)
+        format!(
+            "{prefix}-{}-{nanos:x}-{:x}",
+            std::process::id(),
+            self.next_id
+        )
     }
 
     fn version(&self) -> u16 {
@@ -144,7 +158,10 @@ impl State {
                 .respond(
                     writer,
                     id,
-                    Err(AcpError::new(wire::INVALID_PARAMS, "invalid protocolVersion")),
+                    Err(AcpError::new(
+                        wire::INVALID_PARAMS,
+                        "invalid protocolVersion",
+                    )),
                 )
                 .await;
         };
@@ -160,7 +177,11 @@ impl State {
                 )
                 .await;
         }
-        let Some(negotiated) = SUPPORTED.iter().rev().find(|version| **version as u64 <= requested) else {
+        let Some(negotiated) = SUPPORTED
+            .iter()
+            .rev()
+            .find(|version| **version as u64 <= requested)
+        else {
             let error = AcpError::with_data(
                 wire::UNSUPPORTED_VERSION,
                 "unsupported protocol version",
@@ -206,7 +227,11 @@ impl State {
             .get("cwd")
             .and_then(Value::as_str)
             .map(str::to_owned)
-            .or_else(|| self.cwd.as_ref().map(|path| path.to_string_lossy().into_owned()));
+            .or_else(|| {
+                self.cwd
+                    .as_ref()
+                    .map(|path| path.to_string_lossy().into_owned())
+            });
         let session_id = self.identifier("s");
         let key = SessionKey {
             harness: "client".into(),
@@ -220,7 +245,10 @@ impl State {
                 .respond(
                     writer,
                     id,
-                    Err(AcpError::new(wire::INTERNAL_ERROR, "cannot subscribe to session")),
+                    Err(AcpError::new(
+                        wire::INTERNAL_ERROR,
+                        "cannot subscribe to session",
+                    )),
                 )
                 .await;
         };
@@ -229,10 +257,8 @@ impl State {
             self.out_tx.clone(),
             session_id.clone(),
         )));
-        self.sessions.insert(
-            session_id.clone(),
-            Session { key, cwd, pump },
-        );
+        self.sessions
+            .insert(session_id.clone(), Session { key, cwd, pump });
         let version = self.version();
         let result = if version == 1 {
             json!({"sessionId": session_id})
@@ -296,7 +322,11 @@ impl State {
                 )
                 .await;
         };
-        let Some(key) = self.sessions.get(session_id).map(|session| session.key.clone()) else {
+        let Some(key) = self
+            .sessions
+            .get(session_id)
+            .map(|session| session.key.clone())
+        else {
             return self
                 .respond(
                     writer,
@@ -309,9 +339,9 @@ impl State {
             .get("prompt")
             .and_then(Value::as_array)
             .and_then(|blocks| {
-                blocks.iter().find(|block| {
-                    block.get("type").and_then(Value::as_str) == Some("text")
-                })
+                blocks
+                    .iter()
+                    .find(|block| block.get("type").and_then(Value::as_str) == Some("text"))
             })
             .and_then(|block| block.get("text").and_then(Value::as_str))
             .unwrap_or_default();
@@ -625,7 +655,10 @@ mod tests {
             Arc::new(FakeBus)
         }
 
-        fn subscribe(&self, _key: &SessionKey) -> Option<tokio::sync::mpsc::UnboundedReceiver<Value>> {
+        fn subscribe(
+            &self,
+            _key: &SessionKey,
+        ) -> Option<tokio::sync::mpsc::UnboundedReceiver<Value>> {
             let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
             Some(rx)
         }
@@ -640,7 +673,11 @@ mod tests {
 
         fn unregister(&self, _key: &SessionKey) {}
 
-        fn prompt(&self, _key: &SessionKey, text: &str) -> BoxFuture<'_, Result<String, RouterError>> {
+        fn prompt(
+            &self,
+            _key: &SessionKey,
+            text: &str,
+        ) -> BoxFuture<'_, Result<String, RouterError>> {
             let text = text.to_owned();
             Box::pin(async move { Ok(format!("echo:{text}")) })
         }
@@ -682,7 +719,10 @@ mod tests {
             let mut messages = Vec::new();
             loop {
                 let mut line = String::new();
-                assert!(self.reader.read_line(&mut line).await.unwrap() > 0, "server closed");
+                assert!(
+                    self.reader.read_line(&mut line).await.unwrap() > 0,
+                    "server closed"
+                );
                 let message: Value = serde_json::from_str(line.trim()).unwrap();
                 let done = message.get("id") == request.get("id");
                 messages.push(message);
@@ -816,7 +856,9 @@ mod tests {
         assert_eq!(command["name"], commands::PEER_COMMANDS[0].name);
         let update = messages
             .iter()
-            .find(|message| message["params"]["update"]["sessionUpdate"] == "available_commands_update")
+            .find(|message| {
+                message["params"]["update"]["sessionUpdate"] == "available_commands_update"
+            })
             .unwrap();
         let command = &update["params"]["update"]["availableCommands"][2];
         assert_eq!(command["type"], "command");
@@ -851,9 +893,7 @@ mod tests {
         peer.drain(&mut messages).await;
         let chunk = messages
             .iter()
-            .find(|message| {
-                message["params"]["update"]["sessionUpdate"] == "agent_message_chunk"
-            })
+            .find(|message| message["params"]["update"]["sessionUpdate"] == "agent_message_chunk")
             .unwrap();
         assert_eq!(
             chunk["params"]["update"]["content"]["text"],

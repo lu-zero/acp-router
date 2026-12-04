@@ -36,7 +36,9 @@ pub enum Invocation {
 
 pub fn parse(text: &str) -> Option<Invocation> {
     let text = text.trim();
-    let rest = text.strip_prefix("/peer").or_else(|| text.strip_prefix("peer_"))?;
+    let rest = text
+        .strip_prefix("/peer")
+        .or_else(|| text.strip_prefix("peer_"))?;
     let rest = rest.trim();
     let (name, args) = rest.split_once(' ').unwrap_or((rest, ""));
     match name {

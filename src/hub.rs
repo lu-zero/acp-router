@@ -50,7 +50,13 @@ pub trait PeerBus: Send + Sync {
     fn list(&self) -> Vec<Owner>;
     fn cwd_map(&self) -> Value;
     fn find(&self, query: &str) -> Result<Owner, ResolveError>;
-    fn send(&self, to: &str, body: &str, topic: Option<&str>, wake: bool) -> Result<(), RouterError>;
+    fn send(
+        &self,
+        to: &str,
+        body: &str,
+        topic: Option<&str>,
+        wake: bool,
+    ) -> Result<(), RouterError>;
     fn broadcast(
         &self,
         body: &str,
@@ -63,12 +69,7 @@ pub trait PeerBus: Send + Sync {
 pub trait Router: Send + Sync {
     fn bus(&self) -> Arc<dyn PeerBus>;
     fn subscribe(&self, key: &SessionKey) -> Option<mpsc::UnboundedReceiver<Value>>;
-    fn register(
-        &self,
-        key: SessionKey,
-        cwd: Option<String>,
-        updates: mpsc::UnboundedSender<Value>,
-    );
+    fn register(&self, key: SessionKey, cwd: Option<String>, updates: mpsc::UnboundedSender<Value>);
     fn unregister(&self, key: &SessionKey);
     fn prompt(&self, key: &SessionKey, text: &str) -> BoxFuture<'_, Result<String, RouterError>>;
     fn snapshot(&self) -> HubSnapshot;
@@ -240,7 +241,13 @@ impl PeerBus for Bus {
         .cloned()
     }
 
-    fn send(&self, to: &str, body: &str, topic: Option<&str>, wake: bool) -> Result<(), RouterError> {
+    fn send(
+        &self,
+        to: &str,
+        body: &str,
+        topic: Option<&str>,
+        wake: bool,
+    ) -> Result<(), RouterError> {
         let target = self.find(to)?;
         self.send_to(&target, body, topic, wake)
     }
@@ -279,7 +286,9 @@ impl PeerBus for Bus {
             }
             match self.send_to(owner, body, topic, wake) {
                 Ok(()) => sent += 1,
-                Err(error) => tracing::warn!(peer = %owner.id, %error, "could not deliver broadcast"),
+                Err(error) => {
+                    tracing::warn!(peer = %owner.id, %error, "could not deliver broadcast")
+                }
             }
         }
         Ok(sent)
@@ -343,7 +352,11 @@ impl Hub {
     /// Stops the event loop and shuts down every harness client.
     pub async fn shutdown(&self) {
         let (reply, wait) = oneshot::channel();
-        if self.commands.send(ClientCommand::Shutdown { reply }).is_ok() {
+        if self
+            .commands
+            .send(ClientCommand::Shutdown { reply })
+            .is_ok()
+        {
             let _ = wait.await;
         }
     }
@@ -517,12 +530,7 @@ impl Hub {
         }
     }
 
-    fn emit(
-        &self,
-        key: &SessionKey,
-        value: Value,
-        primary: Option<&mpsc::UnboundedSender<Value>>,
-    ) {
+    fn emit(&self, key: &SessionKey, value: Value, primary: Option<&mpsc::UnboundedSender<Value>>) {
         let (registered, subscribers) = {
             let guard = self.shared.state.read().expect("hub state lock poisoned");
             let Some(session) = guard.sessions.get(key) else {
@@ -548,7 +556,10 @@ impl Hub {
     fn notify(&self, key: &SessionKey, message: &PeerMessage) -> bool {
         let session_id = {
             let guard = self.shared.state.read().expect("hub state lock poisoned");
-            guard.sessions.contains_key(key).then(|| key.session.clone())
+            guard
+                .sessions
+                .contains_key(key)
+                .then(|| key.session.clone())
         };
         let Some(session_id) = session_id else {
             return false;
@@ -588,7 +599,10 @@ impl Hub {
         };
         let cwd = {
             let guard = self.shared.state.read().expect("hub state lock poisoned");
-            guard.sessions.get(key).and_then(|session| session.cwd.clone())
+            guard
+                .sessions
+                .get(key)
+                .and_then(|session| session.cwd.clone())
         };
         self.prompt_harness(
             key,
@@ -917,12 +931,11 @@ mod tests {
             updates,
         );
         hub.refresh_owners().unwrap();
-        assert!(matches!(
-            hub.bus().find("mine"),
-            Err(ResolveError::NoPeers)
-        ));
+        assert!(matches!(hub.bus().find("mine"), Err(ResolveError::NoPeers)));
         let spool = Spool::new(temp.path().join("spool"));
-        spool.write_owner(&owner("foreign", None, "maki", None)).unwrap();
+        spool
+            .write_owner(&owner("foreign", None, "maki", None))
+            .unwrap();
         assert_eq!(hub.bus().find("for").unwrap().id, "foreign");
     }
 
@@ -951,10 +964,12 @@ mod tests {
         assert_eq!(hub.bus().broadcast("hi", None, true, true).unwrap(), 1);
         assert_eq!(spool.messages("near").len(), 2);
         assert_eq!(spool.messages("far").len(), 1);
-        assert!(!spool
-            .messages(&peer::peer_id_for("mine", peer::DEFAULT_PREFIX))
-            .iter()
-            .any(|(_, message)| message.body == "hi"));
+        assert!(
+            !spool
+                .messages(&peer::peer_id_for("mine", peer::DEFAULT_PREFIX))
+                .iter()
+                .any(|(_, message)| message.body == "hi")
+        );
     }
 
     #[test]
@@ -962,7 +977,9 @@ mod tests {
         let temp = tempdir().unwrap();
         let hub = test_hub(temp.path());
         let spool = Spool::new(temp.path().join("spool"));
-        spool.write_owner(&owner("remote", None, "maki", None)).unwrap();
+        spool
+            .write_owner(&owner("remote", None, "maki", None))
+            .unwrap();
         let key = SessionKey {
             harness: "client".to_owned(),
             session: "s".to_owned(),
@@ -971,7 +988,9 @@ mod tests {
             .enable_all()
             .build()
             .unwrap();
-        let answer = runtime.block_on(hub.prompt(&key, "/peer_send remote note")).unwrap();
+        let answer = runtime
+            .block_on(hub.prompt(&key, "/peer_send remote note"))
+            .unwrap();
         assert_eq!(answer, "sent to remote");
         assert_eq!(spool.messages("remote").len(), 1);
     }

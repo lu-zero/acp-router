@@ -64,12 +64,9 @@ pub fn invoke(
     stale: f64,
 ) -> Result<String, RouterError> {
     match invocation {
-        Invocation::List | Invocation::Help => Ok(format_peer_lines(
-            &bus.list(),
-            bus.self_id(),
-            now,
-            stale,
-        )),
+        Invocation::List | Invocation::Help => {
+            Ok(format_peer_lines(&bus.list(), bus.self_id(), now, stale))
+        }
         Invocation::Cwd => Ok(format_cwd_map(&bus.list(), bus.self_id(), now, stale).to_string()),
         Invocation::Send { target, body } => {
             bus.send(target, body, None, true)?;
@@ -101,7 +98,12 @@ pub fn call(bus: &dyn PeerBus, name: &str, arguments: &Value) -> Result<String, 
             } else {
                 Invocation::Cwd
             };
-            invoke(bus, &invocation, crate::spool::now_secs(), crate::spool::OWNER_STALE_SECS)
+            invoke(
+                bus,
+                &invocation,
+                crate::spool::now_secs(),
+                crate::spool::OWNER_STALE_SECS,
+            )
         }
         "peer_send" => {
             let target = arguments

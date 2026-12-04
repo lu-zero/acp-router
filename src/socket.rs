@@ -90,10 +90,7 @@ fn dispatch(
         "send" => match string_param(&params, "to").and_then(|to| {
             let body = string_param(&params, "body")?;
             let topic = optional_string(&params, "topic");
-            let wake = params
-                .get("wake")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
+            let wake = params.get("wake").and_then(Value::as_bool).unwrap_or(false);
             Some((to, body, topic, wake))
         }) {
             Some((to, body, topic, wake)) => router
@@ -110,10 +107,7 @@ fn dispatch(
                     .get("same_dir_only")
                     .and_then(Value::as_bool)
                     .unwrap_or(false);
-                let wake = params
-                    .get("wake")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false);
+                let wake = params.get("wake").and_then(Value::as_bool).unwrap_or(false);
                 router
                     .bus()
                     .broadcast(&body, topic.as_deref(), same_dir_only, wake)
@@ -198,8 +192,7 @@ mod tests {
 
     async fn serve_hub(path: PathBuf, hub: Arc<Hub>) -> tokio::task::JoinHandle<()> {
         let router: Arc<dyn Router> = hub.clone();
-        let snapshot: Arc<dyn Fn() -> HubSnapshot + Send + Sync> =
-            Arc::new(move || hub.snapshot());
+        let snapshot: Arc<dyn Fn() -> HubSnapshot + Send + Sync> = Arc::new(move || hub.snapshot());
         let served = path.clone();
         let task = tokio::spawn(async move {
             let _ = serve(served, router, snapshot).await;

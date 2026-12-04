@@ -14,10 +14,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         if arg == "--config" {
-            config_path = Some(
-                args.next()
-                    .ok_or("--config requires a path")?,
-            );
+            config_path = Some(args.next().ok_or("--config requires a path")?);
         } else if let Some(path) = arg.strip_prefix("--config=") {
             config_path = Some(path.to_owned());
         } else {
@@ -72,14 +69,9 @@ async fn cli(config: &Config, args: &[String]) -> Result<(), Box<dyn std::error:
         "list" => ("list", json!({})),
         "cwd" => ("cwd", json!({})),
         "send" => {
-            let target = args
-                .get(1)
-                .ok_or("send requires a target: send TO BODY")?;
+            let target = args.get(1).ok_or("send requires a target: send TO BODY")?;
             let body = args.get(2).ok_or("send requires a body: send TO BODY")?;
-            (
-                "send",
-                json!({ "to": target, "body": body, "wake": true }),
-            )
+            ("send", json!({ "to": target, "body": body, "wake": true }))
         }
         "broadcast" => {
             let body = args
@@ -88,9 +80,10 @@ async fn cli(config: &Config, args: &[String]) -> Result<(), Box<dyn std::error:
             ("broadcast", json!({ "body": body, "wake": true }))
         }
         other => {
-            return Err(
-                format!("unknown command {other}: expected serve, status, list, cwd, send or broadcast").into(),
-            );
+            return Err(format!(
+                "unknown command {other}: expected serve, status, list, cwd, send or broadcast"
+            )
+            .into());
         }
     };
     let result = socket::call(&control_socket_path(config), method, params).await?;
@@ -107,8 +100,9 @@ fn control_socket_path(config: &Config) -> PathBuf {
     {
         return PathBuf::from(runtime).join("acp-router.sock");
     }
-    let root = config.spool.clone().unwrap_or_else(spool::resolve_spool_root);
-    root.parent()
-        .unwrap_or(&root)
-        .join("acp-router.sock")
+    let root = config
+        .spool
+        .clone()
+        .unwrap_or_else(spool::resolve_spool_root);
+    root.parent().unwrap_or(&root).join("acp-router.sock")
 }

@@ -167,8 +167,8 @@ mod tests {
             Envelope::Notification { method, .. } if method == "session/cancel"
         ));
 
-        let response = parse_envelope(r#"{"jsonrpc":"2.0","id":"a","result":{"ok":true}}"#)
-            .unwrap();
+        let response =
+            parse_envelope(r#"{"jsonrpc":"2.0","id":"a","result":{"ok":true}}"#).unwrap();
         assert!(matches!(
             response,
             Envelope::Response { id, result: Some(_), error: None } if id == json!("a")
@@ -183,7 +183,10 @@ mod tests {
             r#"{"jsonrpc":"2.0","id":null,"result":{}}"#,
             r#"{"jsonrpc":"1.0","id":1,"method":"initialize"}"#,
         ] {
-            assert!(matches!(parse_envelope(line), Ok(Envelope::Invalid)), "{line}");
+            assert!(
+                matches!(parse_envelope(line), Ok(Envelope::Invalid)),
+                "{line}"
+            );
         }
     }
 

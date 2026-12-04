@@ -107,9 +107,9 @@ mod toml_like {
                 sections.entry(current.clone()).or_default();
                 continue;
             }
-            let (key, value) = line
-                .split_once('=')
-                .ok_or_else(|| ConfigError::Parse(format!("line {}: expected key = value", index + 1)))?;
+            let (key, value) = line.split_once('=').ok_or_else(|| {
+                ConfigError::Parse(format!("line {}: expected key = value", index + 1))
+            })?;
             let value = parse_value(value.trim())
                 .ok_or_else(|| ConfigError::Parse(format!("line {}: bad value", index + 1)))?;
             sections
@@ -132,8 +132,9 @@ mod toml_like {
             let Some(harness_name) = name.strip_prefix("harness.") else {
                 continue;
             };
-            let command = get_string(fields, "command")
-                .ok_or_else(|| ConfigError::Parse(format!("harness.{harness_name} has no command")))?;
+            let command = get_string(fields, "command").ok_or_else(|| {
+                ConfigError::Parse(format!("harness.{harness_name} has no command"))
+            })?;
             config.harnesses.push(HarnessConfig {
                 name: harness_name.to_owned(),
                 command,
@@ -200,7 +201,10 @@ mod toml_like {
             let mut table = BTreeMap::new();
             for entry in inner.split(',') {
                 let (key, value) = entry.split_once(':')?;
-                table.insert(key.trim().trim_matches('"').to_owned(), parse_value(value.trim())?);
+                table.insert(
+                    key.trim().trim_matches('"').to_owned(),
+                    parse_value(value.trim())?,
+                );
             }
             return Some(Value::Table(table));
         }

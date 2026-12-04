@@ -76,12 +76,24 @@ impl HarnessClient {
         let mut command = Command::new(&config.command);
         command.args(&config.args);
         command.envs(&config.env);
-        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
         command.kill_on_drop(true);
         let mut child = command.spawn()?;
-        let stdin = child.stdin.take().ok_or_else(|| ClientError::Other("no harness stdin".into()))?;
-        let stdout = child.stdout.take().ok_or_else(|| ClientError::Other("no harness stdout".into()))?;
-        let stderr = child.stderr.take().ok_or_else(|| ClientError::Other("no harness stderr".into()))?;
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| ClientError::Other("no harness stdin".into()))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| ClientError::Other("no harness stdout".into()))?;
+        let stderr = child
+            .stderr
+            .take()
+            .ok_or_else(|| ClientError::Other("no harness stderr".into()))?;
         tokio::spawn(async move {
             let mut lines = BufReader::new(stderr).lines();
             while let Ok(Some(line)) = lines.next_line().await {
@@ -141,25 +153,38 @@ impl HarnessClient {
         }
         self.protocol_version = ProtocolVersion::V2.as_u16();
         self.mcp_over_acp = advertises_mcp_over_acp(self.protocol_version, &result);
-        self.shared.version.store(self.protocol_version, Ordering::Relaxed);
+        self.shared
+            .version
+            .store(self.protocol_version, Ordering::Relaxed);
         Ok(())
     }
 
     async fn initialize_v1(&mut self) -> Result<(), ClientError> {
         let info = v1::Implementation::new("acp-router", "0.1.0");
-        let params =
-            serde_json::to_value(v1::InitializeRequest::new(ProtocolVersion::V1).client_info(info))?;
+        let params = serde_json::to_value(
+            v1::InitializeRequest::new(ProtocolVersion::V1).client_info(info),
+        )?;
         let result = self.call("initialize", params).await?;
         self.protocol_version = ProtocolVersion::V1.as_u16();
         self.mcp_over_acp = advertises_mcp_over_acp(self.protocol_version, &result);
-        self.shared.version.store(self.protocol_version, Ordering::Relaxed);
+        self.shared
+            .version
+            .store(self.protocol_version, Ordering::Relaxed);
         Ok(())
     }
 
-    async fn request(&self, method: &str, params: Value) -> Result<Result<Value, AcpError>, ClientError> {
+    async fn request(
+        &self,
+        method: &str,
+        params: Value,
+    ) -> Result<Result<Value, AcpError>, ClientError> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (sender, receiver) = oneshot::channel();
-        self.shared.pending.lock().await.insert(id.to_string(), sender);
+        self.shared
+            .pending
+            .lock()
+            .await
+            .insert(id.to_string(), sender);
         let message = json!({
             "jsonrpc": wire::JSONRPC,
             "id": id,
@@ -222,9 +247,13 @@ impl HarnessClient {
         let params = json!({"cwd": cwd, "mcpServers": servers});
         let result = self.call("session/new", params).await?;
         let session = if self.protocol_version == ProtocolVersion::V2.as_u16() {
-            serde_json::from_value::<v2::NewSessionResponse>(result)?.session_id.to_string()
+            serde_json::from_value::<v2::NewSessionResponse>(result)?
+                .session_id
+                .to_string()
         } else {
-            serde_json::from_value::<v1::NewSessionResponse>(result)?.session_id.to_string()
+            serde_json::from_value::<v1::NewSessionResponse>(result)?
+                .session_id
+                .to_string()
         };
         Ok(session)
     }
@@ -268,9 +297,11 @@ impl HarnessClient {
                     Ok(Some(update)) if is_idle_update(&update) => break,
                     Ok(Some(_)) => {}
                     Ok(None) => return Err(ClientError::Other("harness closed mid-turn".into())),
-                    Err(_) => return Err(ClientError::Other(format!(
-                        "timed out waiting for idle state in session {session}"
-                    ))),
+                    Err(_) => {
+                        return Err(ClientError::Other(format!(
+                            "timed out waiting for idle state in session {session}"
+                        )));
+                    }
                 }
             }
             message_id
@@ -355,20 +386,15 @@ where
             };
             let mut line = value;
             line.push('\n');
-            if stdin.write_all(line.as_bytes()).await.is_err()
-                || stdin.flush().await.is_err()
-            {
+            if stdin.write_all(line.as_bytes()).await.is_err() || stdin.flush().await.is_err() {
                 break;
             }
         }
     });
 }
 
-fn spawn_reader<R>(
-    stdout: R,
-    outgoing: mpsc::UnboundedSender<Outgoing>,
-    shared: Arc<Shared>,
-) where
+fn spawn_reader<R>(stdout: R, outgoing: mpsc::UnboundedSender<Outgoing>, shared: Arc<Shared>)
+where
     R: AsyncRead + Unpin + Send + 'static,
 {
     tokio::spawn(async move {
@@ -442,7 +468,8 @@ fn agent_request(
                 ))
                 .map_err(internal_error)
             } else {
-                serde_json::to_value(v1::RequestPermissionOutcome::Cancelled).map_err(internal_error)
+                serde_json::to_value(v1::RequestPermissionOutcome::Cancelled)
+                    .map_err(internal_error)
             }
         }
         "elicitation/create" => {
@@ -484,8 +511,14 @@ fn mcp_message(params: &Value, version: u16, shared: &Shared) -> Result<Value, A
     let inner = match method.as_str() {
         "tools/list" => json!({"tools": crate::acp::tools::tool_descriptors()}),
         "tools/call" => {
-            let name = arguments.get("name").and_then(Value::as_str).unwrap_or_default();
-            let call_arguments = arguments.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let name = arguments
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let call_arguments = arguments
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             let bus = shared.bus.read().ok().and_then(|guard| guard.clone());
             let Some(bus) = bus else {
                 return Ok(mcp_failure(
@@ -525,9 +558,13 @@ fn mcp_success(version: u16, inner: Value) -> Value {
 
 fn mcp_failure(version: u16, code: i32, message: impl Into<String>) -> Value {
     let response = if version == ProtocolVersion::V2.as_u16() {
-        serde_json::to_value(v2::MessageMcpResponse::error(v2::McpError::new(code, message)))
+        serde_json::to_value(v2::MessageMcpResponse::error(v2::McpError::new(
+            code, message,
+        )))
     } else {
-        serde_json::to_value(v1::MessageMcpResponse::error(v1::McpError::new(code, message)))
+        serde_json::to_value(v1::MessageMcpResponse::error(v1::McpError::new(
+            code, message,
+        )))
     };
     response.unwrap_or_else(|_| json!({"error": {"code": code, "message": "serialization failed"}}))
 }
@@ -584,40 +621,55 @@ mod tests {
             let request = self.read().await;
             assert_eq!(request["method"], "initialize");
             assert_eq!(request["params"]["protocolVersion"], 2);
-            assert_eq!(request["params"]["info"], json!({
-                "name": "acp-router",
-                "version": "0.1.0",
-            }));
+            assert_eq!(
+                request["params"]["info"],
+                json!({
+                    "name": "acp-router",
+                    "version": "0.1.0",
+                })
+            );
             if version == ProtocolVersion::V2.as_u16() {
                 let capabilities = if mcp {
                     json!({"session": {"mcp": {"acp": {}}}})
                 } else {
                     json!({})
                 };
-                self.respond(&request, json!({
-                    "protocolVersion": 2,
-                    "info": {"name": "mock", "version": "1"},
-                    "capabilities": capabilities,
-                    "authMethods": [],
-                })).await;
+                self.respond(
+                    &request,
+                    json!({
+                        "protocolVersion": 2,
+                        "info": {"name": "mock", "version": "1"},
+                        "capabilities": capabilities,
+                        "authMethods": [],
+                    }),
+                )
+                .await;
                 return;
             }
-            self.respond(&request, json!({
-                "protocolVersion": 1,
-                "agentCapabilities": {},
-                "authMethods": [],
-            })).await;
+            self.respond(
+                &request,
+                json!({
+                    "protocolVersion": 1,
+                    "agentCapabilities": {},
+                    "authMethods": [],
+                }),
+            )
+            .await;
             let request = self.read().await;
             assert_eq!(request["method"], "initialize");
             assert_eq!(request["params"]["protocolVersion"], 1);
             assert!(request["params"]["clientInfo"].is_object());
             assert!(request["params"]["clientCapabilities"].is_object());
-            self.respond(&request, json!({
-                "protocolVersion": 1,
-                "agentCapabilities": {"mcpCapabilities": {"acp": mcp}},
-                "authMethods": [],
-                "agentInfo": {"name": "mock", "version": "1"},
-            })).await;
+            self.respond(
+                &request,
+                json!({
+                    "protocolVersion": 1,
+                    "agentCapabilities": {"mcpCapabilities": {"acp": mcp}},
+                    "authMethods": [],
+                    "agentInfo": {"name": "mock", "version": "1"},
+                }),
+            )
+            .await;
         }
     }
 
@@ -666,11 +718,16 @@ mod tests {
             assert_eq!(request["params"]["protocolVersion"], 1);
             assert!(request["params"]["clientInfo"].is_object());
             assert!(request["params"]["clientCapabilities"].is_object());
-            agent.respond(&request, json!({
-                "protocolVersion": 1,
-                "agentCapabilities": {"mcpCapabilities": {"acp": true}},
-                "authMethods": [],
-            })).await;
+            agent
+                .respond(
+                    &request,
+                    json!({
+                        "protocolVersion": 1,
+                        "agentCapabilities": {"mcpCapabilities": {"acp": true}},
+                        "authMethods": [],
+                    }),
+                )
+                .await;
         });
         client.initialize().await.expect("initialize");
         agent_task.await.expect("agent task");
@@ -684,18 +741,28 @@ mod tests {
         let agent_task = tokio::spawn(async move {
             let mut agent = agent;
             let request = agent.read().await;
-            agent.respond(&request, json!({
-                "protocolVersion": 1,
-                "agentCapabilities": {},
-                "authMethods": [],
-            })).await;
+            agent
+                .respond(
+                    &request,
+                    json!({
+                        "protocolVersion": 1,
+                        "agentCapabilities": {},
+                        "authMethods": [],
+                    }),
+                )
+                .await;
             let request = agent.read().await;
             assert_eq!(request["params"]["protocolVersion"], 1);
-            agent.respond(&request, json!({
-                "protocolVersion": 1,
-                "agentCapabilities": {},
-                "authMethods": [],
-            })).await;
+            agent
+                .respond(
+                    &request,
+                    json!({
+                        "protocolVersion": 1,
+                        "agentCapabilities": {},
+                        "authMethods": [],
+                    }),
+                )
+                .await;
         });
         client.initialize().await.expect("initialize");
         agent_task.await.expect("agent task");
@@ -712,11 +779,16 @@ mod tests {
             assert_eq!(request["method"], "session/new");
             assert_eq!(request["params"]["cwd"], "/tmp/work");
             assert_eq!(request["params"]["mcpServers"][0]["type"], "acp");
-            assert_eq!(request["params"]["mcpServers"][0]["name"], "acp-router-peers");
-            assert!(request["params"]["mcpServers"][0]["serverId"]
-                .as_str()
-                .expect("serverId")
-                .starts_with("peers:"));
+            assert_eq!(
+                request["params"]["mcpServers"][0]["name"],
+                "acp-router-peers"
+            );
+            assert!(
+                request["params"]["mcpServers"][0]["serverId"]
+                    .as_str()
+                    .expect("serverId")
+                    .starts_with("peers:")
+            );
             agent.respond(&request, json!({"sessionId": "s1"})).await;
         });
         client.initialize().await.expect("initialize");
@@ -750,10 +822,15 @@ mod tests {
                     "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "hi"}},
                 },
             })).await;
-            agent.respond(&request, json!({"stopReason": "end_turn"})).await;
+            agent
+                .respond(&request, json!({"stopReason": "end_turn"}))
+                .await;
         });
         client.initialize().await.expect("initialize");
-        assert_eq!(client.new_session(Path::new("/tmp/work")).await.unwrap(), "s1");
+        assert_eq!(
+            client.new_session(Path::new("/tmp/work")).await.unwrap(),
+            "s1"
+        );
         let (tx, mut rx) = mpsc::unbounded_channel();
         let result = client.prompt("s1", "hello", tx).await.expect("prompt");
         agent_task.await.expect("agent task");
@@ -777,17 +854,22 @@ mod tests {
             let request = agent.read().await;
             assert_eq!(request["method"], "session/prompt");
             agent.respond(&request, json!({"messageId": "m1"})).await;
-            agent.send(json!({
-                "jsonrpc": "2.0",
-                "method": "session/update",
-                "params": {
-                    "sessionId": "s1",
-                    "update": {"sessionUpdate": "state_update", "state": "idle"},
-                },
-            })).await;
+            agent
+                .send(json!({
+                    "jsonrpc": "2.0",
+                    "method": "session/update",
+                    "params": {
+                        "sessionId": "s1",
+                        "update": {"sessionUpdate": "state_update", "state": "idle"},
+                    },
+                }))
+                .await;
         });
         client.initialize().await.expect("initialize");
-        assert_eq!(client.new_session(Path::new("/tmp/work")).await.unwrap(), "s1");
+        assert_eq!(
+            client.new_session(Path::new("/tmp/work")).await.unwrap(),
+            "s1"
+        );
         let (tx, _rx) = mpsc::unbounded_channel();
         let result = client.prompt("s1", "hello", tx).await.expect("prompt");
         agent_task.await.expect("agent task");
@@ -800,12 +882,14 @@ mod tests {
         let agent_task = tokio::spawn(async move {
             let mut agent = agent;
             agent.expect_init(1, false).await;
-            agent.send(json!({
-                "jsonrpc": "2.0",
-                "id": 88,
-                "method": "session/request_permission",
-                "params": {"sessionId": "s1", "options": []},
-            })).await;
+            agent
+                .send(json!({
+                    "jsonrpc": "2.0",
+                    "id": 88,
+                    "method": "session/request_permission",
+                    "params": {"sessionId": "s1", "options": []},
+                }))
+                .await;
             let response = agent.read().await;
             assert_eq!(response["id"], 88);
             assert_eq!(response["result"]["outcome"], "cancelled");
@@ -820,34 +904,38 @@ mod tests {
         let agent_task = tokio::spawn(async move {
             let mut agent = agent;
             agent.expect_init(1, true).await;
-            agent.send(json!({
-                "jsonrpc": "2.0",
-                "id": 9,
-                "method": "mcp/message",
-                "params": {
-                    "serverId": "peers:1",
-                    "requestId": "m1",
-                    "method": "tools/list",
-                    "params": {},
-                },
-            })).await;
+            agent
+                .send(json!({
+                    "jsonrpc": "2.0",
+                    "id": 9,
+                    "method": "mcp/message",
+                    "params": {
+                        "serverId": "peers:1",
+                        "requestId": "m1",
+                        "method": "tools/list",
+                        "params": {},
+                    },
+                }))
+                .await;
             let response = agent.read().await;
             assert_eq!(response["id"], 9);
             assert_eq!(
                 response["result"]["result"]["tools"],
                 json!(tool_descriptors())
             );
-            agent.send(json!({
-                "jsonrpc": "2.0",
-                "id": 10,
-                "method": "mcp/message",
-                "params": {
-                    "serverId": "peers:1",
-                    "requestId": "m2",
-                    "method": "tools/call",
-                    "params": {"name": "peer_list", "arguments": {}},
-                },
-            })).await;
+            agent
+                .send(json!({
+                    "jsonrpc": "2.0",
+                    "id": 10,
+                    "method": "mcp/message",
+                    "params": {
+                        "serverId": "peers:1",
+                        "requestId": "m2",
+                        "method": "tools/call",
+                        "params": {"name": "peer_list", "arguments": {}},
+                    },
+                }))
+                .await;
             let response = agent.read().await;
             assert_eq!(response["id"], 10);
             assert_eq!(response["result"]["error"]["code"], -32000);

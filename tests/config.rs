@@ -34,7 +34,10 @@ enabled = true
     );
 
     let config = Config::from_path(&path).unwrap();
-    assert_eq!(config.spool.as_deref(), Some(std::path::Path::new("/tmp/acp-spool")));
+    assert_eq!(
+        config.spool.as_deref(),
+        Some(std::path::Path::new("/tmp/acp-spool"))
+    );
     assert_eq!(
         config.socket.as_deref(),
         Some(std::path::Path::new("/tmp/acp-router.sock"))
@@ -46,7 +49,10 @@ enabled = true
     assert_eq!(harness.name, "opencode");
     assert_eq!(harness.command, "opencode");
     assert_eq!(harness.args, vec!["acp", "--stdio"]);
-    assert_eq!(harness.env.get("API_KEY").map(String::as_str), Some("value"));
+    assert_eq!(
+        harness.env.get("API_KEY").map(String::as_str),
+        Some("value")
+    );
     assert_eq!(harness.env.get("MODE").map(String::as_str), Some("fast"));
     assert_eq!(harness.wake, WakePolicy::Defer);
     assert_eq!(harness.prefix.as_deref(), Some("oc-"));

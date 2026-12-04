@@ -214,7 +214,10 @@ impl Spool {
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            let name = path.file_name().and_then(|s| s.to_str()).unwrap_or_default();
+            let name = path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or_default();
             if !name.ends_with(".json") {
                 continue;
             }
@@ -236,7 +239,10 @@ impl Spool {
     /// Claim a message by rename. A crash leaves the claim behind, which is
     /// returned to the queue once `CLAIM_TIMEOUT_SECS` have passed.
     pub fn claim(&self, path: &Path, claimant: &str) -> std::io::Result<Claim> {
-        let name = path.file_name().and_then(|s| s.to_str()).unwrap_or_default();
+        let name = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default();
         let claim_path = path.with_file_name(format!("{name}.{claimant}.claim"));
         fs::rename(path, &claim_path)?;
         // Rename preserves the source mtime. Recovery must age the claim from
@@ -270,7 +276,10 @@ impl Spool {
         let suffix = format!(".{claimant}.claim");
         for entry in entries.flatten() {
             let path = entry.path();
-            let name = path.file_name().and_then(|s| s.to_str()).unwrap_or_default();
+            let name = path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or_default();
             let Some(base) = name.strip_suffix(&suffix) else {
                 continue;
             };
@@ -430,7 +439,8 @@ pub fn parse_message(value: &Value, to: &str) -> Option<PeerMessage> {
         protocol: PROTOCOL_VERSION,
         id,
         from,
-        from_name: optional_text("from_name").unwrap_or_else(|| value["from"].as_str().unwrap().to_owned()),
+        from_name: optional_text("from_name")
+            .unwrap_or_else(|| value["from"].as_str().unwrap().to_owned()),
         to: to.to_owned(),
         kind,
         body,
