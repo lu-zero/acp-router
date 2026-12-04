@@ -6,7 +6,6 @@
 //! needed. The child speaks only NDJSON on piped stdio.
 
 mod fake_acp_agent {
-    #![allow(dead_code)]
     include!("support/fake_acp_agent.rs");
 }
 
@@ -77,7 +76,10 @@ fn request(stdin: &mut ChildStdin, id: u64, method: &str, params: Value) {
 fn reply(stdout: &mut BufReader<ChildStdout>) -> Value {
     loop {
         let mut line = String::new();
-        assert!(stdout.read_line(&mut line).unwrap() > 0, "agent closed stdout");
+        assert!(
+            stdout.read_line(&mut line).unwrap() > 0,
+            "agent closed stdout"
+        );
         let text = line.trim();
         // The child is a test binary, so its harness writes banners on stdout
         // before the fake agent writes its NDJSON.
@@ -177,12 +179,7 @@ fn v2_uses_message_id_and_idle_state_update() {
     }
     let (mut child, mut stdin, mut stdout) = spawn(2);
 
-    request(
-        &mut stdin,
-        1,
-        "initialize",
-        json!({"protocolVersion": 2}),
-    );
+    request(&mut stdin, 1, "initialize", json!({"protocolVersion": 2}));
     let initialized = reply(&mut stdout);
     assert_eq!(initialized["result"]["protocolVersion"], json!(2));
     assert_eq!(
@@ -191,7 +188,10 @@ fn v2_uses_message_id_and_idle_state_update() {
     );
 
     request(&mut stdin, 2, "session/new", json!({"cwd": "/tmp"}));
-    assert_eq!(reply(&mut stdout)["result"]["sessionId"], json!("fake-session"));
+    assert_eq!(
+        reply(&mut stdout)["result"]["sessionId"],
+        json!("fake-session")
+    );
 
     request(
         &mut stdin,

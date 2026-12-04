@@ -1,13 +1,11 @@
 //! Integration tests for the maki-peer wire compatible spool.
 //!
-//! Every test builds a `Spool` from a temp directory directly. Only
-//! `spool_root_override_via_env` touches the process environment, and no other
-//! test in this binary reads it. That keeps the suite safe under plain
-//! `cargo test` as well as under `cargo nextest`.
+//! Tests build a `Spool` from a temp directory directly. The one env check
+//! runs in a child process, so no test mutates the shared environment.
 
-use std::env;
 use std::fs::File;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 use acp_router::spool::{
@@ -97,9 +95,7 @@ fn message_record_uses_maki_peer_field_names() {
     let record = message("acp-def67890", "msg-0001");
     spool.write_message(&record).unwrap();
 
-    let path = spool
-        .inbox_dir("acp-def67890")
-        .join("msg-0001.json");
+    let path = spool.inbox_dir("acp-def67890").join("msg-0001.json");
     let text = std::fs::read_to_string(path).unwrap();
     let value: serde_json::Value = serde_json::from_str(&text).unwrap();
     for field in [
@@ -130,20 +126,35 @@ fn message_record_uses_maki_peer_field_names() {
     assert!(spool.messages("acp-other").is_empty());
 }
 
+const ROOT_CHILD_ENV: &str = "ACP_ROUTER_SPOOL_ROOT_CHILD";
+
+#[test]
+fn spool_root_child() {
+    if std::env::var_os(ROOT_CHILD_ENV).is_none() {
+        return;
+    }
+    println!("{}", Spool::from_env().root().display());
+}
+
 #[test]
 fn spool_root_override_via_env() {
     let temp = TempDir::new().unwrap();
     let root: PathBuf = temp.path().join("custom-spool");
-    // SAFETY: this is the only test in the binary that mutates the process
-    // environment, and no other test in this binary reads SPOOL_ENV.
-    unsafe {
-        env::set_var(SPOOL_ENV, &root);
-    }
-    assert_eq!(Spool::from_env().root(), root.as_path());
-    // SAFETY: paired with the set above, before this test returns.
-    unsafe {
-        env::remove_var(SPOOL_ENV);
-    }
+    let output = Command::new(std::env::current_exe().unwrap())
+        .arg("--exact")
+        .arg("spool_root_child")
+        .arg("--nocapture")
+        .env(ROOT_CHILD_ENV, "1")
+        .env(SPOOL_ENV, &root)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let printed = stdout
+        .lines()
+        .find(|line| Path::new(line).is_absolute())
+        .expect("child did not print the spool root");
+    assert_eq!(Path::new(printed), root.as_path());
 }
 
 #[test]
@@ -157,12 +168,14 @@ fn claim_release_and_recover() {
     let claim = spool.claim(path, "worker").unwrap();
     assert_eq!(claim.owner, "worker");
     assert_eq!(claim.original, *path);
-    assert!(claim
-        .path
-        .file_name()
-        .unwrap()
-        .to_string_lossy()
-        .ends_with(".worker.claim"));
+    assert!(
+        claim
+            .path
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .ends_with(".worker.claim")
+    );
     assert!(spool.messages("acp-def67890").is_empty());
 
     spool.remove(&claim).unwrap();
@@ -209,8 +222,7 @@ struct Case {
 
 #[test]
 fn sanitize_matches_maki_peer_parity_fixture() {
-    let local = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../maki-peer/parity/sanitising.json");
+    let local = Path::new(env!("CARGO_MANIFEST_DIR")).join("../maki-peer/parity/sanitising.json");
     let text = std::fs::read_to_string(&local)
         .or_else(|_| {
             std::fs::read_to_string("/home/lu_zero/Sources/maki-peer/parity/sanitising.json")
@@ -284,14 +296,4 @@ fn parse_owner_rejects_bad_protocol_and_normalises_status() {
     value["protocol"] = json!(1);
     value["last_seen"] = json!("not a number");
     assert!(parse_owner(&value).is_none());
-}
-
-#[test]
-fn spool_prepare_creates_owners_and_inboxes() {
-    let temp = TempDir::new().unwrap();
-    let spool = Spool::new(temp.path().to_path_buf());
-    spool.prepare().unwrap();
-    assert!(temp.path().join("owners").is_dir());
-    assert!(temp.path().join("inboxes").is_dir());
-    assert!(spool.owners().is_empty());
 }

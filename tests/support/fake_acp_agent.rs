@@ -1,19 +1,11 @@
-// Deterministic fake ACP agent that speaks NDJSON on stdin and stdout.
+// Deterministic fake ACP agent speaking NDJSON on stdin and stdout.
 //
-// It never calls a model and never touches the network. There are two ways
-// to use it:
+// Standalone: compile with an extern `serde_json` rlib and pipe requests in.
+// `FAKE_ACP_VERSION=2` selects the v2 shape. A custom target directory needs
+// its own `-L dependency` paths.
 //
-// * Standalone. Build it with the already compiled `serde_json` rlib. With a
-//   normal cargo target directory:
-//   `rustc --edition 2024 -L dependency=target/debug/deps \
-//     --extern serde_json=$(ls target/debug/deps/libserde_json-*.rlib | head -1) \
-//     tests/support/fake_acp_agent.rs -o /tmp/fake-acp-agent`
-//   A custom target directory needs its own `-L dependency` paths. Then pipe
-//   NDJSON requests into it. `FAKE_ACP_VERSION=2` selects the v2 shape.
-// * As a test helper. Include it inside a module:
-//   `mod fake { include!("support/fake_acp_agent.rs"); }`
-//   The `main` function is excluded when `cfg(test)` is set, so the test
-//   harness owns the entry point.
+// Test helper: `mod fake { include!("support/fake_acp_agent.rs"); }`.
+// `main` is excluded under `cfg(test)`, so the harness owns the entry point.
 
 use std::env;
 use std::io::{self, BufRead, Write};
@@ -201,12 +193,7 @@ impl FakeAgent {
             return error(Value::Null, INVALID_REQUEST, "mcp/message needs an id");
         };
         let tools = if params.to_string().contains("tools/list") {
-            vec![
-                "peer_list",
-                "peer_cwd",
-                "peer_send",
-                "peer_broadcast",
-            ]
+            vec!["peer_list", "peer_cwd", "peer_send", "peer_broadcast"]
         } else {
             Vec::new()
         };
